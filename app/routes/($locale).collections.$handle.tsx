@@ -72,8 +72,8 @@ export default function Collection() {
   const {collection} = useLoaderData<typeof loader>();
 
   return (
-    <div className="collection">
-      <h1>{collection.title}</h1>
+    <div className="collection mt-35 px-5 sm:px-14 py-10">
+      <h1 className='text-primary'>{collection.title}</h1>
       <p className="collection-description">{collection.description}</p>
       <PaginatedResourceSection
         connection={collection.products}
@@ -81,8 +81,8 @@ export default function Collection() {
       >
         {({node: product, index}) => (
           <ProductItem
-            key={product.id}
-            product={product}
+            key={(product as any).id}
+            product={product as any}
             loading={index < 8 ? 'eager' : undefined}
           />
         )}
@@ -121,6 +121,20 @@ const PRODUCT_ITEM_FRAGMENT = `#graphql
       }
       maxVariantPrice {
         ...MoneyProductItem
+      }
+    }
+    variants(first: 10) {
+      nodes {
+        id
+        title
+        price {
+          amount
+          currencyCode
+        }
+        compareAtPrice {
+          amount
+          currencyCode
+        }
       }
     }
   }

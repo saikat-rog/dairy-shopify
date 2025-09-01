@@ -6,6 +6,7 @@ import tsconfigPaths from 'vite-tsconfig-paths';
 import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
+  root: process.cwd().replace("Users\\Users", "Users"),
   plugins: [
     tailwindcss(),
     hydrogen(),

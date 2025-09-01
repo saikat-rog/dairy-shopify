@@ -25,17 +25,57 @@ export function Header({
 }: HeaderProps) {
   const {shop, menu} = header;
   return (
-    <header className="header">
-      <NavLink prefetch="intent" to="/" style={activeLinkStyle} end>
-        <strong>{shop.name}</strong>
-      </NavLink>
-      <HeaderMenu
-        menu={menu}
-        viewport="desktop"
-        primaryDomainUrl={header.shop.primaryDomain.url}
-        publicStoreDomain={publicStoreDomain}
-      />
-      <HeaderCtas isLoggedIn={isLoggedIn} cart={cart} />
+    <header className="header flex flex-col items-center w-full">
+      <div className="w-full bg-primary text-white py-2">
+        <div className="flex gap-12 animate-marquee whitespace-nowrap">
+          <span>
+            Welcome to our store! Enjoy free shipping on orders over $50.
+          </span>
+          <span>New arrivals every week!</span>
+          <span>Join our Collective for exclusive offers!</span>
+          <span>
+            Welcome to our store! Enjoy free shipping on orders over $50.
+          </span>
+          <span>New arrivals every week!</span>
+          <span>Join our Collective for exclusive offers!</span>
+        </div>
+      </div>
+      <div className="header-top w-full flex items-center justify-center py-4 relative bg-white">
+        <div className="absolute left-4 top-1/2 -translate-y-1/2">
+          <HeaderMenuMobileToggle />
+        </div>
+        {shop.brand?.logo?.image?.url ? (
+          <NavLink
+            prefetch="intent"
+            to="/"
+            className="flex flex-col items-center no-underline"
+          >
+            <img
+              src={shop.brand.logo.image.url}
+              alt={shop.name}
+              className="h-10 sm:h-16 mb-1"
+            />
+            {/* <strong className="text-2xl text-[#2d3a1d]">{shop.name}</strong> */}
+            {/* {shop.description && <span className="text-xs text-[#6b7a5b]">{shop.description}</span>} */}
+          </NavLink>
+        ) : (
+          <NavLink prefetch="intent" to="/" end>
+            <strong>{shop.name}</strong>
+          </NavLink>
+        )}
+        <div className="absolute right-4 top-1/2 -translate-y-1/2">
+          <HeaderCtas isLoggedIn={isLoggedIn} cart={cart} />
+        </div>
+      </div>
+
+      <div className="header-menu-row w-full py-2 flex justify-center border-t border-b border-gray-200 bg-white">
+        <HeaderMenu
+          menu={menu}
+          viewport="desktop"
+          primaryDomainUrl={header.shop.primaryDomain.url}
+          publicStoreDomain={publicStoreDomain}
+        />
+      </div>
     </header>
   );
 }
@@ -55,18 +95,11 @@ export function HeaderMenu({
   const {close} = useAside();
 
   return (
-    <nav className={className} role="navigation">
-      {viewport === 'mobile' && (
-        <NavLink
-          end
-          onClick={close}
-          prefetch="intent"
-          style={activeLinkStyle}
-          to="/"
-        >
-          Home
-        </NavLink>
-      )}
+    <nav
+      className={`${className} grid grid-cols-2 gap-4 md:flex md:grid-cols-none md:gap-8`}
+      role="navigation"
+    >
+      {viewport === 'mobile' }
       {(menu || FALLBACK_HEADER_MENU).items.map((item) => {
         if (!item.url) return null;
 
@@ -79,12 +112,22 @@ export function HeaderMenu({
             : item.url;
         return (
           <NavLink
-            className="header-menu-item"
+            className={({isActive, isPending}) =>
+              [
+                'header-menu-item',
+                '!text-primary',
+                'no-underline',
+                'hover:!no-underline',
+                'text-xl',
+                'mr-8',
+                isActive ? 'font-bold' : '',
+                isPending ? 'text-gray-400' : '',
+              ].join(' ')
+            }
             end
             key={item.id}
             onClick={close}
             prefetch="intent"
-            style={activeLinkStyle}
             to={url}
           >
             {item.title}
@@ -100,16 +143,59 @@ function HeaderCtas({
   cart,
 }: Pick<HeaderProps, 'isLoggedIn' | 'cart'>) {
   return (
-    <nav className="header-ctas" role="navigation">
-      <HeaderMenuMobileToggle />
-      <NavLink prefetch="intent" to="/account" style={activeLinkStyle}>
-        <Suspense fallback="Sign in">
-          <Await resolve={isLoggedIn} errorElement="Sign in">
-            {(isLoggedIn) => (isLoggedIn ? 'Account' : 'Sign in')}
-          </Await>
-        </Suspense>
+    <nav className="header-ctas flex items-center gap-4" role="navigation">
+      <NavLink prefetch="intent" to="/account" aria-label="Account">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          className="h-6 w-6"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M5.121 17.804A9 9 0 1112 21a9 9 0 01-6.879-3.196z"
+          />
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"
+          />
+        </svg>
       </NavLink>
-      <SearchToggle />
+      <button
+        className="reset"
+        onClick={() => useAside().open('search')}
+        aria-label="Search"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          className="h-6 w-6"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+        >
+          <circle
+            cx="11"
+            cy="11"
+            r="8"
+            stroke="currentColor"
+            strokeWidth="2"
+            fill="none"
+          />
+          <line
+            x1="21"
+            y1="21"
+            x2="16.65"
+            y2="16.65"
+            stroke="currentColor"
+            strokeWidth="2"
+          />
+        </svg>
+      </button>
       <CartToggle cart={cart} />
     </nav>
   );
@@ -127,22 +213,13 @@ function HeaderMenuMobileToggle() {
   );
 }
 
-function SearchToggle() {
-  const {open} = useAside();
-  return (
-    <button className="reset" onClick={() => open('search')}>
-      Search
-    </button>
-  );
-}
-
 function CartBadge({count}: {count: number | null}) {
   const {open} = useAside();
   const {publish, shop, cart, prevCart} = useAnalytics();
 
   return (
-    <a
-      href="/cart"
+    <button
+      className="relative"
       onClick={(e) => {
         e.preventDefault();
         open('cart');
@@ -153,9 +230,30 @@ function CartBadge({count}: {count: number | null}) {
           url: window.location.href || '',
         } as CartViewPayload);
       }}
+      aria-label="Cart"
     >
-      Cart {count === null ? <span>&nbsp;</span> : count}
-    </a>
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        className="h-6 w-6"
+        fill="none"
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+      >
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M3 3h2l.4 2M7 13h10l4-8H5.4"
+        />
+        <circle cx="7" cy="21" r="1" />
+        <circle cx="17" cy="21" r="1" />
+      </svg>
+      {count !== null && count > 0 && (
+        <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full px-1">
+          {count}
+        </span>
+      )}
+    </button>
   );
 }
 
@@ -216,16 +314,3 @@ const FALLBACK_HEADER_MENU = {
     },
   ],
 };
-
-function activeLinkStyle({
-  isActive,
-  isPending,
-}: {
-  isActive: boolean;
-  isPending: boolean;
-}) {
-  return {
-    fontWeight: isActive ? 'bold' : undefined,
-    color: isPending ? 'grey' : 'black',
-  };
-}

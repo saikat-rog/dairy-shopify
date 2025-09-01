@@ -1,12 +1,15 @@
 import {type LoaderFunctionArgs} from '@shopify/remix-oxygen';
 import {Await, useLoaderData, Link, type MetaFunction} from 'react-router';
 import {Suspense} from 'react';
-import {Image, Money} from '@shopify/hydrogen';
 import type {
-  FeaturedCollectionFragment,
   RecommendedProductsQuery,
 } from 'storefrontapi.generated';
 import {ProductItem} from '~/components/ProductItem';
+import TopBadges from '~/components/TopBadges';
+import Banners from '~/components/Banners';
+import CollectionProducts from '~/components/CollectionProducts';
+import {RECOMMENDED_PRODUCTS_QUERY} from '~/lib/shopifyProducts';
+import {fetchCollectionProducts} from '~/lib/shopifyProducts';
 
 export const meta: MetaFunction = () => {
   return [{title: 'Hydrogen | Home'}];
@@ -19,21 +22,51 @@ export async function loader(args: LoaderFunctionArgs) {
   // Await the critical data required to render initial state of the page
   const criticalData = await loadCriticalData(args);
 
-  return {...deferredData, ...criticalData};
+  // Fetch all collections for TopBadges
+  const {context} = args;
+  const collectionsResult = await context.storefront.query(
+    `#graphql
+    query AllCollections($first: Int) {
+      collections(first: $first) {
+        nodes {
+          id
+          title
+          handle
+          image {
+            id
+            url
+            altText
+            width
+            height
+          }
+        }
+      }
+    }
+  `,
+    {variables: {first: 20}},
+  );
+  const allCollections = collectionsResult?.collections?.nodes || [];
+
+  return {...deferredData, ...criticalData, collections: allCollections};
 }
 
 /**
  * Load data necessary for rendering content above the fold. This is the critical data
  * needed to render the page. If it's unavailable, the whole page should 400 or 500 error.
  */
-async function loadCriticalData({context}: LoaderFunctionArgs) {
-  const [{collections}] = await Promise.all([
-    context.storefront.query(FEATURED_COLLECTION_QUERY),
-    // Add other queries here, so that they are loaded in parallel
-  ]);
+async function loadCriticalData({context, request}: LoaderFunctionArgs) {
+  // Fetch products for multiple handles in a loop
+  const handles = ['under-999'];
+  const results = await Promise.all(
+    handles.map((handle) => fetchCollectionProducts(context, handle, 10)),
+  );
 
+  const productsByHandle: Record<string, any[]> = {};
+  handles.forEach((handle, idx) => {
+    productsByHandle[handle] = results[idx] || [];
+  });
   return {
-    featuredCollection: collections.nodes[0],
+    productsByHandle,
   };
 }
 
@@ -58,33 +91,19 @@ function loadDeferredData({context}: LoaderFunctionArgs) {
 
 export default function Homepage() {
   const data = useLoaderData<typeof loader>();
+  const handles = ['under-999', 'collection-three'];
   return (
-    <div className="home">
-      <FeaturedCollection collection={data.featuredCollection} />
+    <div className="home mt-15 sm:mt-30">
+      <TopBadges collectionHandles={['ganesh-chaturthi', 'new-launches', 'shop-by-concern', 'under-499', 'under-999', 'best-sellers', 'all-products', 'shop-by-concern']} />
+      <Banners collectionHandles={['collection-one', 'collection-two', 'collection-three']} />
+
+      <CollectionProducts
+        handle={'under-999'}
+        products={data.productsByHandle['under-999']}
+      />
+
       <RecommendedProducts products={data.recommendedProducts} />
     </div>
-  );
-}
-
-function FeaturedCollection({
-  collection,
-}: {
-  collection: FeaturedCollectionFragment;
-}) {
-  if (!collection) return null;
-  const image = collection?.image;
-  return (
-    <Link
-      className="featured-collection"
-      to={`/collections/${collection.handle}`}
-    >
-      {image && (
-        <div className="featured-collection-image">
-          <Image data={image} sizes="100vw" />
-        </div>
-      )}
-      <h1>{collection.title}</h1>
-    </Link>
   );
 }
 
@@ -94,8 +113,8 @@ function RecommendedProducts({
   products: Promise<RecommendedProductsQuery | null>;
 }) {
   return (
-    <div className="recommended-products">
-      <h2>Recommended Products</h2>
+    <div className="recommended-products px-5 sm:px-14 py-20">
+      <h1 className="text-primary">Check our Most Loved Products 💛</h1>
       <Suspense fallback={<div>Loading...</div>}>
         <Await resolve={products}>
           {(response) => (
@@ -113,55 +132,3 @@ function RecommendedProducts({
     </div>
   );
 }
-
-const FEATURED_COLLECTION_QUERY = `#graphql
-  fragment FeaturedCollection on Collection {
-    id
-    title
-    image {
-      id
-      url
-      altText
-      width
-      height
-    }
-    handle
-  }
-  query FeaturedCollection($country: CountryCode, $language: LanguageCode)
-    @inContext(country: $country, language: $language) {
-    collections(first: 1, sortKey: UPDATED_AT, reverse: true) {
-      nodes {
-        ...FeaturedCollection
-      }
-    }
-  }
-` as const;
-
-const RECOMMENDED_PRODUCTS_QUERY = `#graphql
-  fragment RecommendedProduct on Product {
-    id
-    title
-    handle
-    priceRange {
-      minVariantPrice {
-        amount
-        currencyCode
-      }
-    }
-    featuredImage {
-      id
-      url
-      altText
-      width
-      height
-    }
-  }
-  query RecommendedProducts ($country: CountryCode, $language: LanguageCode)
-    @inContext(country: $country, language: $language) {
-    products(first: 4, sortKey: UPDATED_AT, reverse: true) {
-      nodes {
-        ...RecommendedProduct
-      }
-    }
-  }
-` as const;

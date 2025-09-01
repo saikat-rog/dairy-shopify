@@ -4,3 +4,15 @@
  */
 
 @import 'tailwindcss';
+
+@theme {
+    --color-primary: oklch(0.5033 0.1148 156.51); /* green */
+}
+
+@keyframes marquee {
+  0% { transform: translateX(0%); }
+  100% { transform: translateX(-50%); }
+}
+.animate-marquee {
+  animation: marquee 20s linear infinite;
+}
